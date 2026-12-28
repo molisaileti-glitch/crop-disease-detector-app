@@ -9,7 +9,7 @@
 <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
 <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
     <application
-        android:label="crop_disease_detector_app"
+        android:label="Crop Doctor"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

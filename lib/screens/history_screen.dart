@@ -40,18 +40,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> _delete(int id) async {
-    final success = await DiagnosisService.deleteDiagnosis(id);
-    if (success) {
-      setState(() => _diagnoses.removeWhere((d) => d['id'] == id));
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Diagnosis deleted'),
-          backgroundColor: Colors.grey,
-        ),
-      );
-    }
+  final result = await DiagnosisService.deleteDiagnosis(id);
+  if (result['success']) {
+    setState(() => _diagnoses.removeWhere((d) => d['id'] == id));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Diagnosis deleted'),
+        backgroundColor: Colors.grey,
+      ),
+    );
+  } else {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result['error'] ?? 'Could not delete. Please try again.'),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
+}
 
   Color _getSeverityColor(String severity) {
     switch (severity.toLowerCase()) {

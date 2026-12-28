@@ -7,8 +7,10 @@
 class ApiConfig {
   // Base URL of our Django API on Render
   // Change this to your actual Render URL
-  static const String baseUrl =
-      'https://crop-disease-detector-api-jlmu.onrender.com/api/v1';
+  static const String baseUrl = String.fromEnvironment(
+    'CROP_API_BASE_URL',
+    defaultValue: 'https://crop-disease-detector-api-jlmu.onrender.com/api/v1',
+  );
 
   // Auth endpoints
   static const String register = '$baseUrl/auth/register/';

@@ -1,8 +1,4 @@
 // lib/screens/login_screen.dart
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Login screen — farmer enters username and password.
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import 'home_screen.dart';
@@ -16,33 +12,35 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // Form key for validation
-  final _formKey = GlobalKey<FormState>();
-
-  // Text controllers
+  final _formKey            = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
-
-  // State
-  bool _isLoading    = false;
-  bool _showPassword = false;
+  bool _isLoading           = false;
+  bool _showPassword        = false;
+  bool _serverWakingUp      = false; // shows tip after 5 seconds
   String? _errorMessage;
 
   @override
   void dispose() {
-    // Always dispose controllers to prevent memory leaks
     _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   Future<void> _login() async {
-    // Validate form fields
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
-      _isLoading    = true;
-      _errorMessage = null;
+      _isLoading       = true;
+      _errorMessage    = null;
+      _serverWakingUp  = false;
+    });
+
+    // Show "server waking up" tip after 5 seconds
+    final wakeUpTimer = Future.delayed(const Duration(seconds: 5), () {
+      if (mounted && _isLoading) {
+        setState(() => _serverWakingUp = true);
+      }
     });
 
     final result = await AuthService.login(
@@ -50,20 +48,43 @@ class _LoginScreenState extends State<LoginScreen> {
       password: _passwordController.text,
     );
 
-    setState(() => _isLoading = false);
+    await wakeUpTimer; // ensure timer doesn't leak
+    if (!mounted) return;
 
-    if (result['success']) {
-      if (!mounted) return;
-      // Go to home screen
+    setState(() {
+      _isLoading      = false;
+      _serverWakingUp = false;
+    });
+
+    if (result['success'] == true) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const HomeScreen()),
       );
     } else {
       setState(() {
-        _errorMessage = result['error'].toString();
+        _errorMessage = _extractError(result['error']);
       });
     }
+  }
+
+  // Safely converts any error type to a clean string
+  String _extractError(dynamic error) {
+    if (error == null) return 'Something went wrong. Please try again.';
+    if (error is String) return error;
+    if (error is Map) {
+      // Django field errors: {username: ["already exists"]}
+      final messages = <String>[];
+      error.forEach((field, value) {
+        if (value is List && value.isNotEmpty) {
+          messages.add(value.first.toString());
+        } else {
+          messages.add(value.toString());
+        }
+      });
+      return messages.join('\n');
+    }
+    return error.toString();
   }
 
   @override
@@ -80,7 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 const SizedBox(height: 48),
 
-                // Header
+                // Header icon
                 Center(
                   child: Container(
                     width: 80,
@@ -110,13 +131,39 @@ class _LoginScreenState extends State<LoginScreen> {
                 const Center(
                   child: Text(
                     'Sign in to your account',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey,
-                    ),
+                    style: TextStyle(fontSize: 14, color: Colors.grey),
                   ),
                 ),
                 const SizedBox(height: 40),
+
+                // Server waking up tip
+                if (_serverWakingUp) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF9E7),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFF39C12)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.hourglass_empty,
+                            color: Color(0xFFF39C12), size: 18),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Server is starting up — this can take up to 30 seconds on first use. Please wait...',
+                            style: TextStyle(
+                              color: Color(0xFF7D6608),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
 
                 // Error message
                 if (_errorMessage != null) ...[
@@ -127,6 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Icon(Icons.error_outline,
                             color: Color(0xFF922B21), size: 18),
@@ -146,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 16),
                 ],
 
-                // Username field
+                // Username
                 const Text(
                   'Username',
                   style: TextStyle(
@@ -162,8 +210,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     hintText: 'Enter your username',
                     prefixIcon: const Icon(Icons.person_outline),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                        borderRadius: BorderRadius.circular(10)),
                     filled: true,
                     fillColor: Colors.white,
                   ),
@@ -176,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Password field
+                // Password
                 const Text(
                   'Password',
                   style: TextStyle(
@@ -193,18 +240,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     hintText: 'Enter your password',
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
-                      icon: Icon(
-                        _showPassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                      ),
-                      onPressed: () => setState(
-                        () => _showPassword = !_showPassword,
-                      ),
+                      icon: Icon(_showPassword
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () =>
+                          setState(() => _showPassword = !_showPassword),
                     ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                        borderRadius: BorderRadius.circular(10)),
                     filled: true,
                     fillColor: Colors.white,
                   ),
@@ -226,11 +269,15 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF1A5276),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                          borderRadius: BorderRadius.circular(10)),
                     ),
                     child: _isLoading
-                        ? const CircularProgressIndicator(color: Colors.white)
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2),
+                          )
                         : const Text(
                             'Sign In',
                             style: TextStyle(
@@ -252,8 +299,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const RegisterScreen(),
-                        ),
+                            builder: (_) => const RegisterScreen()),
                       ),
                       child: const Text(
                         'Register',
